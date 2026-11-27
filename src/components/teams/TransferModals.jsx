@@ -29,14 +29,36 @@ function TransferModal({ teams, onClose, onConfirm }) {
 
 function MovePlayerModal({ player, teams, onClose, onConfirm }) {
   const [targetId, setTargetId] = useState(teams[0]?.id || "");
+  const [mode, setMode] = useState("mover"); // "mover" | "copiar"
+  const isCopy = mode === "copiar";
   return (
-    <Modal onClose={onClose} title="Mudar de equipa">
+    <Modal onClose={onClose} title="Mudar ou copiar de equipa">
       {teams.length === 0 ? (
         <EmptyState text="Ainda não tens outra equipa criada. Cria uma primeiro em 'Gerir equipas'." />
       ) : (
         <>
+          <div className="flex gap-2 mb-4">
+            <button
+              type="button"
+              onClick={() => setMode("mover")}
+              className={`flex-1 text-sm font-medium rounded-md px-3 py-2 border transition-colors ${!isCopy ? "bg-[#EA5B13] text-[#14181F] border-[#EA5B13]" : "border-[#2E3644] text-[#C7CDD8] hover:border-[#5A6272]"}`}
+            >
+              Mudar (tirar daqui)
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("copiar")}
+              className={`flex-1 text-sm font-medium rounded-md px-3 py-2 border transition-colors ${isCopy ? "bg-[#EA5B13] text-[#14181F] border-[#EA5B13]" : "border-[#2E3644] text-[#C7CDD8] hover:border-[#5A6272]"}`}
+            >
+              Copiar (ficar nas duas)
+            </button>
+          </div>
           <p className="text-sm text-[#F2EDE3] mb-3">
-            Vais mover <b>{player.nome}</b> para outra equipa. Ela deixa de aparecer no plantel atual e passa a fazer parte do plantel de destino.
+            {isCopy ? (
+              <>Vais criar uma cópia de <b>{player.nome}</b> noutra equipa. Continua também no plantel atual — ficam duas fichas separadas, mudar uma não muda a outra.</>
+            ) : (
+              <>Vais mover <b>{player.nome}</b> para outra equipa. Ela deixa de aparecer no plantel atual e passa a fazer parte do plantel de destino.</>
+            )}
           </p>
           <Field label="Equipa de destino">
             <select value={targetId} onChange={(e) => setTargetId(e.target.value)} className={inputCls}>
@@ -46,11 +68,13 @@ function MovePlayerModal({ player, teams, onClose, onConfirm }) {
             </select>
           </Field>
           <p className="text-xs text-[#8A93A3] mt-3">
-            A ficha dela (contactos, saúde, avaliações, testes físicos) mantém-se intacta. O histórico de presenças/estatísticas na equipa antiga continua guardado nos treinos/jogos já registados, mas deixa de contar nas estatísticas atuais.
+            {isCopy
+              ? "A cópia leva a ficha toda (contactos, saúde, avaliações, testes físicos), mas começa sem presenças/estatísticas — essas ficam só na ficha original, por dependerem dos treinos/jogos já registados nesta equipa."
+              : "A ficha dela (contactos, saúde, avaliações, testes físicos) mantém-se intacta. O histórico de presenças/estatísticas na equipa antiga continua guardado nos treinos/jogos já registados, mas deixa de contar nas estatísticas atuais."}
           </p>
         </>
       )}
-      <ModalActions onCancel={onClose} onSave={() => onConfirm(targetId)} disabled={teams.length === 0} saveLabel="Mudar de equipa" />
+      <ModalActions onCancel={onClose} onSave={() => onConfirm(targetId, mode)} disabled={teams.length === 0} saveLabel={isCopy ? "Copiar" : "Mudar de equipa"} />
     </Modal>
   );
 }

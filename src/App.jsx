@@ -588,6 +588,23 @@ export default function App() {
     }
   };
 
+  // Ficha nova e independente na equipa de destino: sem id (gerado pela BD)
+  // e sem portalToken (omitido de propósito, para a BD gerar um link próprio
+  // — a cópia não pode partilhar o link de acesso do Espaço Atletas com o
+  // original). Presenças/estatísticas não vêm, tal como na cópia de treinos/
+  // jogos para outra equipa: dependem dos registos da equipa atual.
+  const copyPlayerToTeam = async (player, targetTeamId) => {
+    try {
+      const { id, portalToken, created_at, ...rest } = player;
+      const created = await db.createPlayer({ ...rest, equipaId: targetTeamId });
+      setPlayers([...players, created]);
+      setMoveTeamModal(null);
+      setImportSuccess(`"${player.nome}" copiada para "${teams.find((t) => t.id === targetTeamId)?.nome || "outra equipa"}".`);
+    } catch (e) {
+      setError(`Não foi possível copiar o jogador para a outra equipa (${e.message || e}).`);
+    }
+  };
+
   const generateSeasonReport = () => {
     const html = buildSeasonReportContent(activeTeam, teamPlayers, seasonSessions, library, clubLogo);
     const blob = new Blob([html], { type: "text/html" });
@@ -967,7 +984,7 @@ export default function App() {
           player={moveTeamModal}
           teams={teams.filter((t) => t.id !== activeTeamId)}
           onClose={() => setMoveTeamModal(null)}
-          onConfirm={(targetTeamId) => movePlayerToTeam(moveTeamModal, targetTeamId)}
+          onConfirm={(targetTeamId, mode) => (mode === "copiar" ? copyPlayerToTeam(moveTeamModal, targetTeamId) : movePlayerToTeam(moveTeamModal, targetTeamId))}
         />
       )}
       <ToastHost />

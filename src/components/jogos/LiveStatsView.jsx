@@ -128,6 +128,22 @@ function LiveStatsView({ jogo, players, onClose, onSave, onAutoSave, onOpenWhite
     setOnCourtIds((prev) => prev.map((id) => (id === courtId ? benchId : id)));
     setSelectedId((prev) => (prev === courtId ? benchId : prev));
   };
+  // Troca a posição de duas jogadoras que já estão em campo.
+  const swapCourt = (aId, bId) => {
+    setOnCourtIds((prev) => {
+      const i = prev.indexOf(aId);
+      const j = prev.indexOf(bId);
+      if (i < 0 || j < 0 || i === j) return prev;
+      const next = [...prev];
+      next[i] = bId;
+      next[j] = aId;
+      return next;
+    });
+  };
+  // Passa uma jogadora em campo para o fim da fila (para a primeira vaga vazia).
+  const moveCourtToEnd = (id) => {
+    setOnCourtIds((prev) => (prev.includes(id) ? [...prev.filter((x) => x !== id), id] : prev));
+  };
 
   // Arrastar uma jogadora do banco para cima de uma que está em campo troca
   // as duas (substituição num gesto só); arrastar para uma vaga vazia só
@@ -135,8 +151,12 @@ function LiveStatsView({ jogo, players, onClose, onSave, onAutoSave, onOpenWhite
   // que não funciona bem em ecrãs táteis) para resultar tanto em tablet
   // como em computador. Um toque simples (sem arrastar) continua a só
   // adicionar à vaga seguinte, como antes.
+  // As jogadoras em campo também se podem arrastar: largar uma em cima de
+  // outra em campo troca as duas de posição na barra; um toque simples
+  // continua a só selecionar.
   const dragGhostRef = useRef(null);
-  const dragInfoRef = useRef(null); // { playerId, startX, startY, dragging }
+  const dragInfoRef = useRef(null); // { playerId, fromCourt, startX, startY, dragging }
+  const suppressClickRef = useRef(false); // evita que o fim de um arrasto conte como toque
   const [draggingId, setDraggingId] = useState(null);
   const [dropTargetId, setDropTargetId] = useState(null); // id em campo, "EMPTY", ou null
 
@@ -175,17 +195,22 @@ function LiveStatsView({ jogo, players, onClose, onSave, onAutoSave, onOpenWhite
     if (info?.dragging) {
       const slotEl = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-court-slot]");
       const targetId = slotEl?.dataset.courtSlot;
-      if (targetId === "EMPTY") addToCourt(info.playerId);
+      if (info.fromCourt) {
+        if (targetId === "EMPTY") moveCourtToEnd(info.playerId);
+        else if (targetId && targetId !== info.playerId) swapCourt(info.playerId, targetId);
+      } else if (targetId === "EMPTY") addToCourt(info.playerId);
       else if (targetId && targetId !== info.playerId) substitute(info.playerId, targetId);
-    } else if (info) {
+      suppressClickRef.current = true;
+      setTimeout(() => { suppressClickRef.current = false; }, 0);
+    } else if (info && !info.fromCourt) {
       addToCourt(info.playerId);
     }
     endDrag();
   };
 
-  const startDrag = (e, playerId) => {
+  const startDrag = (e, playerId, fromCourt = false) => {
     if (e.button !== undefined && e.button !== 0) return;
-    dragInfoRef.current = { playerId, startX: e.clientX, startY: e.clientY, dragging: false };
+    dragInfoRef.current = { playerId, fromCourt, startX: e.clientX, startY: e.clientY, dragging: false };
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointercancel", onPointerUp);
@@ -323,9 +348,14 @@ function LiveStatsView({ jogo, players, onClose, onSave, onAutoSave, onOpenWhite
                     <button
                       key={p.id}
                       data-court-slot={p.id}
-                      onClick={() => setSelectedId(p.id)}
-                      className={`relative rounded-lg h-16 flex flex-col items-center justify-center gap-0.5 border-2 transition-colors ${
-                        dropTargetId === p.id
+                      onPointerDown={(e) => startDrag(e, p.id, true)}
+                      onClick={() => { if (!suppressClickRef.current) setSelectedId(p.id); }}
+                      title="Toca para selecionar, ou arrasta para cima de outra jogadora em campo para trocar de posição"
+                      style={{ touchAction: "none" }}
+                      className={`relative rounded-lg h-16 flex flex-col items-center justify-center gap-0.5 border-2 transition-colors select-none cursor-grab active:cursor-grabbing ${
+                        draggingId === p.id ? "opacity-30 " : ""
+                      }${
+                        dropTargetId === p.id && draggingId !== p.id
                           ? "border-[#EA5B13] bg-[#EA5B13]/20"
                           : active
                           ? "border-[#EA5B13] bg-[#EA5B13]/10"
@@ -335,6 +365,7 @@ function LiveStatsView({ jogo, players, onClose, onSave, onAutoSave, onOpenWhite
                       <span style={{ fontFamily: "'Oswald', sans-serif" }} className="text-lg font-bold leading-none">{p.numero || "—"}</span>
                       <span className="text-[9px] text-[#8A93A3] truncate max-w-full px-1">{shortName(p.nome)}</span>
                       <span
+                        onPointerDown={(e) => e.stopPropagation()}
                         onClick={(e) => { e.stopPropagation(); removeFromCourt(p.id); }}
                         title="Tirar de campo"
                         className="absolute -top-1.5 -right-1.5 bg-[#1E242E] border border-[#2E3644] rounded-full p-0.5 text-[#8A93A3] hover:text-[#D64545] cursor-pointer"

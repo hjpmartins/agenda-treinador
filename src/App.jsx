@@ -932,7 +932,10 @@ export default function App() {
           onOpenWhiteboard={() => setWhiteboardOpen(true)}
         />
       )}
-      {whiteboardOpen && <WhiteboardView onClose={() => setWhiteboardOpen(false)} />}
+      {/* Sempre montado (não só quando aberto): o desenho fica guardado em
+          memória enquanto a app estiver aberta, mesmo ao fechar o quadro e
+          ir a outro sítio da app — só desaparece ao recarregar a página. */}
+      <WhiteboardView open={whiteboardOpen} onClose={() => setWhiteboardOpen(false)} />
       {importModal && (
         <ImportModal onClose={() => setImportModal(false)} onImport={importPlayers} />
       )}

@@ -76,7 +76,7 @@ function historyReducer(state, action) {
   return state;
 }
 
-function WhiteboardView({ onClose }) {
+function WhiteboardView({ open, onClose }) {
   const [historyState, dispatchHistory] = useReducer(historyReducer, { history: [{ ...emptyDiagram(), strokes: [] }], index: 0 });
   const diagram = historyState.history[historyState.index];
   const canUndo = historyState.index > 0;
@@ -101,7 +101,12 @@ function WhiteboardView({ onClose }) {
   const boxRef = useRef(null);
   const [boxSize, setBoxSize] = useState({ width: 0, height: 0 });
 
+  // Fica sempre montado (ver App.jsx) para o desenho não se perder ao
+  // fechar e voltar a abrir — por isso estes atalhos só podem ficar ativos
+  // enquanto `open` for verdadeiro, ou Escape/Ctrl+Z disparariam mesmo com
+  // o quadro escondido, a meio de outro ecrã.
   useEffect(() => {
+    if (!open) return;
     const onKeyDown = (e) => {
       if (e.key === "Escape") { onClose(); return; }
       if (!(e.ctrlKey || e.metaKey)) return;
@@ -116,7 +121,7 @@ function WhiteboardView({ onClose }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [undo, redo, onClose]);
+  }, [open, undo, redo, onClose]);
 
   const vb = diagram.court === "campo" ? FULL_VB : HALF_VB;
   // Dimensões do SVG: as linhas do campo mantêm o tamanho de sempre (vb),
@@ -446,7 +451,7 @@ function WhiteboardView({ onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[60] bg-[#14181F] flex flex-col">
+    <div className={`fixed inset-0 z-[60] bg-[#14181F] flex flex-col ${open ? "" : "hidden"}`}>
       <div className="shrink-0 bg-[#14181F] border-b border-[#2E3644] px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
         <div style={{ fontFamily: "'Oswald', sans-serif" }} className="text-lg font-semibold uppercase tracking-wide">
           Quadro tático
